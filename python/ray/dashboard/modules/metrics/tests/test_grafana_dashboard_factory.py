@@ -10,6 +10,7 @@ from ray.dashboard.modules.metrics.grafana_dashboard_factory import (
     ANNOTATION_STREAM_SELECTOR,
     ANNOTATION_STREAM_SELECTOR_ENV_VAR,
     GRAFANA_DASHBOARD_GLOBAL_FILTERS_OVERRIDE_ENV_VAR_TEMPLATE,
+    generate_default_grafana_dashboard,
     generate_train_grafana_dashboard,
 )
 
@@ -51,6 +52,25 @@ def dashboard_annotations(dashboard: dict) -> list:
 
 def variable_names(dashboard: dict) -> list:
     return [variable["name"] for variable in dashboard["templating"]["list"]]
+
+
+def test_cluster_utilization_shows_host_and_container_memory():
+    content, _ = generate_default_grafana_dashboard()
+    panel = next(
+        p for p in json.loads(content)["panels"] if p["title"] == "Cluster Utilization"
+    )
+    queries = {t["legendFormat"]: t["expr"] for t in panel["targets"]}
+    host = queries["Memory (Host)"]
+    container = queries["Memory (Container)"]
+    assert "ray_node_mem_used_host" in host
+    assert "ray_node_mem_total_host" in host
+    assert container == host.replace(
+        "ray_node_mem_used_host", "ray_node_cgroup_mem_used"
+    ).replace("ray_node_mem_total_host", "ray_node_cgroup_mem_total")
+    assert not any(
+        override["alias"] == "/Container/" and override.get("hiddenSeries")
+        for override in panel["seriesOverrides"]
+    )
 
 
 def test_annotations_render_unconfigured():

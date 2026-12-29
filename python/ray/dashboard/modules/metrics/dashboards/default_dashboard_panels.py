@@ -67,7 +67,9 @@ OVERVIEW_AND_HEALTH_PANELS = [
     Panel(
         id=41,
         title="Cluster Utilization",
-        description="Aggregated utilization of all physical resources (CPU, GPU, memory, disk, or etc.) across the cluster.",
+        description="Aggregated resource utilization across the cluster. "
+        "Host memory includes all workloads on each host. Container memory uses "
+        "the cgroup usage and limits of Ray nodes that report them.",
         unit="%",
         targets=[
             # CPU
@@ -88,7 +90,11 @@ OVERVIEW_AND_HEALTH_PANELS = [
             # Memory
             Target(
                 expr='sum(ray_node_mem_used_host{{instance=~"$Instance",{global_filters}}}) / on() (sum(ray_node_mem_total_host{{instance=~"$Instance",{global_filters}}})) * 100',
-                legend="Memory (RAM)",
+                legend="Memory (Host)",
+            ),
+            Target(
+                expr='sum(ray_node_cgroup_mem_used{{instance=~"$Instance",{global_filters}}}) / on() (sum(ray_node_cgroup_mem_total{{instance=~"$Instance",{global_filters}}})) * 100',
+                legend="Memory (Container)",
             ),
             # GRAM
             Target(
@@ -113,6 +119,8 @@ OVERVIEW_AND_HEALTH_PANELS = [
         ],
         fill=0,
         stack=False,
+        # The shared graph overrides hide Container series by default.
+        template_overrides={"seriesOverrides": []},
     ),
     Panel(
         id=44,
